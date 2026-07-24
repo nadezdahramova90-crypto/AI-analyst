@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Заявка на доработку 1С</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f3f4f6;
+    color: #1f2937;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .logo {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; color: #fff;
+  }
+  .header-title h1 { font-size: 18px; }
+  .header-title p { font-size: 13px; color: #6b7280; }
+  .status-badge {
+    margin-left: auto;
+    padding: 6px 12px;
+    background: #dbeafe;
+    color: #1e40af;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .status-badge.done { background: #d1fae5; color: #065f46; }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 0;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .chat-panel {
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    min-height: 0;
+    position: relative;
+  }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scroll-behavior: smooth;
+    min-height: 0;
+  }
+
+  .chat-messages::-webkit-scrollbar { width: 8px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .chat-messages::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 4px;
+  }
+  .chat-messages::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+  .chat-messages {
+    scrollbar-width: thin;
+    scrollbar-color: #d1d5db transparent;
+  }
+
+  .message {
+    max-width: 75%;
+    padding: 12px 16px;
+    border-radius: 16px;
+    line-height: 1.5;
+    font-size: 14px;
+    animation: fadeIn 0.3s ease;
+    word-wrap: break-word;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .message.bot {
+    background: #f3f4f6;
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+  .message.user {
+    background: #2563eb;
+    color: #fff;
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+  .message.bot .sender {
+    font-size: 11px;
+    color: #6b7280;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .message .attachments {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .message .attachment-item {
+    background: rgba(255,255,255,0.2);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 250px;
+  }
+  .message .attachment-item img {
+    max-width: 100px;
+    max-height: 100px;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  .typing {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px 0;
+  }
+  .typing span {
+    width: 6px; height: 6px;
+    background: #9ca3af;
+    border-radius: 50%;
+    animation: blink 1.4s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink {
+    0%, 60%, 100% { opacity: 0.3; }
+    30% { opacity: 1; }
+  }
+
+  .scroll-to-bottom {
+    position: absolute;
+    bottom: 90px;
+    right: 24px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: #374151;
+    transition: all 0.2s;
+    z-index: 10;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px);
+  }
+  .scroll-to-bottom.visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+  .scroll-to-bottom:hover {
+    background: #f3f4f6;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+  }
+  .scroll-to-bottom .badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+  }
+
+  .upload-area {
+    border-top: 1px solid #e5e7eb;
+    background: #fafafa;
+    padding: 12px 24px;
+    display: none;
+  }
+  .upload-area.active {
+    display: block;
+    animation: slideDown 0.3s ease;
+  }
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .upload-area-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .upload-area-header h3 {
+    font-size: 13px;
+    color: #374151;
+    font-weight: 600;
+  }
+  .upload-area-header button {
+    background: none;
+    border: none;
+    color: #6b7280;
+    cursor: pointer;
+    font-size: 18px;
+    padding: 0 4px;
+  }
+  .upload-area-header button:hover { color: #374151; }
+
+  .file-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .file-item {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 300px;
+    animation: fadeIn 0.3s ease;
+  }
+  .file-item .file-icon {
+    width: 32px;
+    height: 32px;
+    background: #dbeafe;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .file-item.image .file-icon { background: #d1fae5; }
+  .file-item.pdf .file-icon { background: #fee2e2; }
+  .file-item .file-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .file-item .file-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: #1f2937;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .file-item .file-size {
+    font-size: 11px;
+    color: #6b7280;
+  }
+  .file-item .file-remove {
+    background: none;
+    border: none;
+    color: #9ca3af;
+    cursor: pointer;
+    font-size: 18px;
+    padding: 0 4px;
+    line-height: 1;
+  }
+  .file-item .file-remove:hover { color: #ef4444; }
+  .file-item .file-preview {
+    max-width: 60px;
+    max-height: 60px;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  .chat-input {
+    border-top: 1px solid #e5e7eb;
+    padding: 16px 24px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    flex-shrink: 0;
+    background: #fff;
+  }
+  .chat-input textarea {
+    flex: 1;
+    border: 1px solid #d1d5db;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-family: inherit;
+    font-size: 14px;
+    resize: none;
+    min-height: 44px;
+    max-height: 120px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .chat-input textarea:focus { border-color: #2563eb; }
+  .chat-input textarea:disabled {
+    background: #f3f4f6;
+    cursor: not-allowed;
+  }
+  
+  .chat-input.dragover {
+    background: #eff6ff;
+    border: 2px dashed #3b82f6;
+    border-radius: 12px;
+    padding: 14px 22px;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-primary:disabled { background: #9ca3af; cursor: not-allowed; }
+  .btn-ghost { 
+    background: transparent; 
+    color: #6b7280; 
+    padding: 10px;
+    font-size: 20px;
+  }
+  .btn-ghost:hover { 
+    background: #f3f4f6;
+    color: #374151;
+  }
+
+  #fileInput { display: none; }
+
+  .summary-panel {
+    background: #fafafa;
+    border-left: 1px solid #e5e7eb;
+    padding: 24px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #d1d5db transparent;
+  }
+  .summary-panel::-webkit-scrollbar { width: 8px; }
+  .summary-panel::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 4px;
+  }
+  .summary-panel h2 { font-size: 15px; margin-bottom: 16px; color: #374151; }
+  .summary-section {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .summary-section h3 {
+    font-size: 12px;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+  }
+  .summary-section p { font-size: 13px; color: #1f2937; line-height: 1.5; }
+  .summary-section .empty { color: #9ca3af; font-style: italic; }
+  .summary-section .file-list-mini {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .summary-section .file-item-mini {
+    font-size: 12px;
+    color: #374151;
+    padding: 4px 8px;
+    background: #f9fafb;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .submit-area { margin-top: 20px; }
+  .submit-area .btn { width: 100%; padding: 14px; font-size: 15px; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .summary-panel { border-left: none; border-top: 1px solid #e5e7eb; max-height: 40vh; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">1С</div>
+  <div class="header-title">
+    <h1>Заявка на доработку 1С</h1>
+    <p>ИИ-аналитик поможет сформулировать требования</p>
+  </div>
+  <div class="status-badge" id="statusBadge">Сбор требований</div>
+</header>
+
+<main>
+  <section class="chat-panel">
+    <div class="chat-messages" id="chatMessages"></div>
+
+    <button class="scroll-to-bottom" id="scrollDownBtn" title="К новым сообщениям">
+      ↓
+      <span class="badge" id="newMsgBadge" style="display:none;">0</span>
+    </button>
+
+    <div class="upload-area" id="uploadArea">
+      <div class="upload-area-header">
+        <h3>📎 Прикрепленные файлы (<span id="fileCount">0</span>)</h3>
+        <button onclick="clearAllFiles()" title="Очистить все">✕</button>
+      </div>
+      <div class="file-list" id="fileList"></div>
+    </div>
+
+    <div class="chat-input" id="chatInput">
+      <button class="btn btn-ghost" id="attachBtn" title="Прикрепить файл">📎</button>
+      <input type="file" id="fileInput" multiple accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,.rar">
+      <textarea id="userInput" placeholder="Опишите вашу задачу... (можно перетащить файлы сюда)" rows="1"></textarea>
+      <button class="btn btn-primary" id="sendBtn">Отправить</button>
+    </div>
+  </section>
+
+   <aside class="summary-panel">
+    <h2>📋 Сводка заявки</h2>
+    
+    <!-- Порядок как в чате -->
+    <div class="summary-section">
+      <h3>Конфигурация 1С</h3>
+      <p id="sumConfig" class="empty">—</p>
+    </div>
+    
+    <div class="summary-section">
+      <h3>Суть доработки</h3>
+      <p id="sumGoal" class="empty">—</p>
+    </div>
+
+    <div class="summary-section">
+      <h3>Требования</h3>
+      <p id="sumReqs" class="empty">—</p>
+    </div>
+
+    <div class="summary-section">
+      <h3>Бизнес-цель</h3>
+      <p id="sumBusiness" class="empty">—</p>
+    </div>
+        
+    <div class="summary-section">
+      <h3>Срок / приоритет</h3>
+      <p id="sumDeadline" class="empty">—</p>
+    </div>
+    
+    <div class="summary-section">
+      <h3>Заявитель</h3>
+      <p id="sumRequester" class="empty">—</p>
+    </div>
+    
+    <div class="summary-section">
+      <h3>Руководитель / Согласующий</h3>
+      <p id="sumApprover" class="empty">—</p>
+    </div>
+    
+    <div class="summary-section" id="sumFilesSection" style="display:none;">
+      <h3>Прикрепленные файлы</h3>
+      <div class="file-list-mini" id="sumFileList"></div>
+    </div>
+    
+    <div class="submit-area">
+      <button class="btn btn-primary" id="submitBtn" disabled>
+        Отправить заявку
+      </button>
+    </div>
+  </aside>
+</main>
+
+<script>
+// ===== ЭЛЕМЕНТЫ DOM =====
+const chatEl = document.getElementById('chatMessages');
+const inputEl = document.getElementById('userInput');
+const sendBtn = document.getElementById('sendBtn');
+const submitBtn = document.getElementById('submitBtn');
+const statusBadge = document.getElementById('statusBadge');
+const scrollDownBtn = document.getElementById('scrollDownBtn');
+const newMsgBadge = document.getElementById('newMsgBadge');
+const fileInput = document.getElementById('fileInput');
+const attachBtn = document.getElementById('attachBtn');
+const uploadArea = document.getElementById('uploadArea');
+const fileList = document.getElementById('fileList');
+const fileCount = document.getElementById('fileCount');
+const chatInput = document.getElementById('chatInput');
+const sumFilesSection = document.getElementById('sumFilesSection');
+const sumFileList = document.getElementById('sumFileList');
+
+// ===== СОСТОЯНИЕ =====
+let sessionId = localStorage.getItem('sessionId') || crypto.randomUUID();
+localStorage.setItem('sessionId', sessionId);
+
+let newMsgCount = 0;
+let isUserScrolledUp = false;
+let attachedFiles = [];
+let collected = {};
+let isReady = false;
+
+// ===== УТИЛИТЫ ПРОКРУТКИ =====
+function isNearBottom() {
+  return chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 80;
+}
+
+function scrollToBottom(smooth = true) {
+  chatEl.scrollTo({
+    top: chatEl.scrollHeight,
+    behavior: smooth ? 'smooth' : 'auto'
+  });
+}
+
+function updateScrollButton() {
+  isUserScrolledUp = !isNearBottom();
+  if (isUserScrolledUp) {
+    scrollDownBtn.classList.add('visible');
+  } else {
+    scrollDownBtn.classList.remove('visible');
+    newMsgCount = 0;
+    newMsgBadge.style.display = 'none';
+  }
+}
+
+chatEl.addEventListener('scroll', updateScrollButton);
+scrollDownBtn.addEventListener('click', () => {
+  scrollToBottom(true);
+  newMsgCount = 0;
+  newMsgBadge.style.display = 'none';
+});
+
+// ===== РАБОТА С ФАЙЛАМИ =====
+function formatFileSize(bytes) {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function getFileIcon(filename) {
+  const ext = filename.split('.').pop().toLowerCase();
+  const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
+  if (imageExts.includes(ext)) return '🖼️';
+  if (ext === 'pdf') return '📄';
+  if (['doc', 'docx'].includes(ext)) return '📝';
+  if (['xls', 'xlsx'].includes(ext)) return '📊';
+  if (['zip', 'rar', '7z'].includes(ext)) return '📦';
+  if (['txt', 'log'].includes(ext)) return '📃';
+  return '📎';
+}
+
+function getFileClass(filename) {
+  const ext = filename.split('.').pop().toLowerCase();
+  const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
+  if (imageExts.includes(ext)) return 'image';
+  if (ext === 'pdf') return 'pdf';
+  return '';
+}
+
+function handleFiles(files) {
+  const maxFileSize = 10 * 1024 * 1024;
+  const maxFiles = 5;
+  
+  if (attachedFiles.length + files.length > maxFiles) {
+    alert(`Можно прикрепить не более ${maxFiles} файлов`);
+    return;
+  }
+
+  Array.from(files).forEach(file => {
+    if (file.size > maxFileSize) {
+      alert(`Файл "${file.name}" слишком большой (макс. 10 MB)`);
+      return;
+    }
+    
+    const fileObj = {
+      file: file,
+      id: Date.now() + Math.random(),
+      name: file.name,
+      size: file.size,
+      type: file.type,
+      preview: null
+    };
+
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        fileObj.preview = e.target.result;
+        renderFileList();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    attachedFiles.push(fileObj);
+  });
+
+  renderFileList();
+  updateSummary();
+}
+
+function renderFileList() {
+  if (attachedFiles.length === 0) {
+    uploadArea.classList.remove('active');
+    fileList.innerHTML = '';
+    fileCount.textContent = '0';
+    return;
+  }
+
+  uploadArea.classList.add('active');
+  fileCount.textContent = attachedFiles.length;
+
+  fileList.innerHTML = attachedFiles.map(f => `
+    <div class="file-item ${getFileClass(f.name)}">
+      ${f.preview ? 
+        `<img src="${f.preview}" alt="${f.name}" class="file-preview">` :
+        `<div class="file-icon">${getFileIcon(f.name)}</div>`
+      }
+      <div class="file-info">
+        <div class="file-name" title="${f.name}">${f.name}</div>
+        <div class="file-size">${formatFileSize(f.size)}</div>
+      </div>
+      <button class="file-remove" onclick="removeFile(${f.id})" title="Удалить">×</button>
+    </div>
+  `).join('');
+}
+
+function removeFile(id) {
+  attachedFiles = attachedFiles.filter(f => f.id !== id);
+  renderFileList();
+  updateSummary();
+}
+
+function clearAllFiles() {
+  attachedFiles = [];
+  renderFileList();
+  updateSummary();
+}
+
+attachBtn.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', (e) => {
+  handleFiles(e.target.files);
+  fileInput.value = '';
+});
+
+chatInput.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  chatInput.classList.add('dragover');
+});
+
+chatInput.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  chatInput.classList.remove('dragover');
+});
+
+chatInput.addEventListener('drop', (e) => {
+  e.preventDefault();
+  chatInput.classList.remove('dragover');
+  handleFiles(e.dataTransfer.files);
+});
+
+// ===== ОТПРАВКА СООБЩЕНИЙ =====
+function addMessage(text, sender = 'bot', files = []) {
+  const msg = document.createElement('div');
+  msg.className = `message ${sender}`;
+  
+  let filesHtml = '';
+  if (files.length > 0) {
+    filesHtml = '<div class="attachments">' + files.map(f => {
+      if (f.preview) {
+        return `<div class="attachment-item"><img src="${f.preview}" alt="${f.name}"></div>`;
+      }
+      return `<div class="attachment-item">${getFileIcon(f.name)} ${f.name}</div>`;
+    }).join('') + '</div>';
+  }
+  
+  if (sender === 'bot') {
+    msg.innerHTML = `<div class="sender">🤖 ИИ-аналитик</div>${text}${filesHtml}`;
+  } else {
+    msg.innerHTML = `${text}${filesHtml}`;
+  }
+  
+  chatEl.appendChild(msg);
+
+  if (sender === 'user' || !isUserScrolledUp) {
+    requestAnimationFrame(() => scrollToBottom(true));
+  } else if (sender === 'bot') {
+    newMsgCount++;
+    newMsgBadge.textContent = newMsgCount;
+    newMsgBadge.style.display = 'flex';
+  }
+}
+
+function showTyping() {
+  const msg = document.createElement('div');
+  msg.className = 'message bot';
+  msg.id = 'typing';
+  msg.innerHTML = `<div class="sender">🤖 ИИ-аналитик</div><div class="typing"><span></span><span></span><span></span></div>`;
+  chatEl.appendChild(msg);
+  if (!isUserScrolledUp) {
+    requestAnimationFrame(() => scrollToBottom(true));
+  }
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing');
+  if (t) t.remove();
+}
+
+function updateSummary() {
+  const set = (id, val) => {
+    const el = document.getElementById(id);
+    if (!el) {
+      console.warn(`⚠️ Элемент не найден: ${id}`);
+      return;
+    }
+    if (val && (typeof val === 'string' ? val.trim() : true)) {
+      el.classList.remove('empty');
+      el.textContent = Array.isArray(val) ? val.map((x,i) => `${i+1}. ${x}`).join('\n') : String(val);
+      el.style.whiteSpace = 'pre-line';
+    } else {
+      el.classList.add('empty');
+      el.textContent = '—';
+    }
+  };
+  
+  // ⭐ ВАЖНО: обновляем все поля, включая requester и approver
+  set('sumConfig', collected.config);
+  set('sumGoal', collected.goal);
+  set('sumBusiness', collected.business);
+  set('sumReqs', collected.reqs);
+  set('sumDeadline', collected.deadline);
+  set('sumRequester', collected.requester);  // ⭐ Заявитель
+  set('sumApprover', collected.approver);    // ⭐ Руководитель
+  
+  // Файлы
+  if (attachedFiles.length > 0) {
+    sumFilesSection.style.display = 'block';
+    sumFileList.innerHTML = attachedFiles.map(f => `
+      <div class="file-item-mini">
+        ${getFileIcon(f.name)} ${f.name} (${formatFileSize(f.size)})
+      </div>
+    `).join('');
+  } else {
+    sumFilesSection.style.display = 'none';
+  }
+}
+
+// ===== РЕАЛЬНАЯ ИНТЕГРАЦИЯ С БЭКЕНДОМ =====
+async function sendMessage(text) {
+  if (!text.trim()) return;
+
+  // Показываем сообщение пользователя
+  const filesForMessage = attachedFiles.map(f => ({
+    name: f.name,
+    size: f.size,
+    preview: f.preview
+  }));
+  addMessage(text, 'user', filesForMessage);
+  inputEl.value = '';
+  
+  // Блокируем ввод пока ждём ответ
+  sendBtn.disabled = true;
+  inputEl.disabled = true;
+  showTyping();
+
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: sessionId,
+        userMessage: text
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    removeTyping();
+
+    if (data.ok) {
+      addMessage(data.message, 'bot');
+      
+      // Обновляем сводку
+      if (data.summary) {
+        collected = data.summary;
+        console.log('💾 Updated collected:', collected);
+        updateSummary();
+      }
+      if (data.partial) {
+        collected = { ...collected, ...data.partial };
+        updateSummary();
+      }
+
+      // Если сбор завершён
+      if (data.status === 'ready') {
+        isReady = true;
+        statusBadge.textContent = 'Готово к отправке';
+        statusBadge.classList.add('done');
+        submitBtn.disabled = false;
+      }
+    } else {
+      addMessage(`❌ Ошибка: ${data.error?.message || 'Неизвестная ошибка'}`, 'bot');
+    }
+  } catch (err) {
+    removeTyping();
+    addMessage(`❌ Ошибка связи с сервером: ${err.message}`, 'bot');
+  } finally {
+    sendBtn.disabled = false;
+    inputEl.disabled = false;
+    inputEl.focus();
+  }
+}
+
+async function submitRequest() {
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Отправка...';
+
+  try {
+    const formData = new FormData();
+    formData.append('summary', JSON.stringify({
+      sessionId: sessionId,
+      ...collected
+    }));
+    
+    attachedFiles.forEach(f => {
+      formData.append('files', f.file);
+    });
+
+    const response = await fetch('/api/submit', {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    if (data.ok) {
+      addMessage(
+        `🎉 Заявка №${data.taskId} успешно создана в Битрикс24!<br>` +
+        `Прикреплено файлов: ${data.filesCount}<br>` +
+        `Мы свяжемся с вами в течение рабочего дня.`,
+        'bot'
+      );
+      statusBadge.textContent = 'Отправлена';
+      submitBtn.textContent = 'Отправлено ✓';
+      
+      // Очищаем сессию
+      sessionId = crypto.randomUUID();
+      localStorage.setItem('sessionId', sessionId);
+      collected = {};
+      clearAllFiles();
+    } else {
+      throw new Error(data.error?.message || 'Неизвестная ошибка');
+    }
+  } catch (err) {
+    addMessage(`❌ Ошибка отправки: ${err.message}`, 'bot');
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Повторить отправку';
+  }
+}
+
+// ===== ОБРАБОТЧИКИ СОБЫТИЙ =====
+sendBtn.addEventListener('click', () => {
+  const text = inputEl.value.trim();
+  if (text) sendMessage(text);
+});
+
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    const text = inputEl.value.trim();
+    if (text) sendMessage(text);
+  }
+});
+
+submitBtn.addEventListener('click', submitRequest);
+
+// ===== СТАРТ =====
+window.addEventListener('load', () => {
+  addMessage('Здравствуйте! Я — ИИ-аналитик. Помогу оформить заявку на доработку 1С. Опишите, пожалуйста, какую задачу нужно решить?', 'bot');
+});
+</script>
+</body>
+</html>
