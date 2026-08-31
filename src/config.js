@@ -8,7 +8,8 @@ export const config = {
   // Локальный ИИ
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || 'no-key',
   OPENAI_MODEL: process.env.OPENAI_MODEL || 'qwen3-vl:32b',
-  OPENAI_BASE_URL: process.env.OPENAI_BASE_URL || 'http://localhost:11434/v1',
+  // Убираем типичную опечатку host/:port (иначе порт теряется и запрос идёт на :80)
+  OPENAI_BASE_URL: (process.env.OPENAI_BASE_URL || 'http://localhost:11434/v1').replace(/\/:(\d+)/, ':$1'),
   
   // Битрикс24
   BITRIX_WEBHOOK_URL: process.env.BITRIX_WEBHOOK_URL || '',

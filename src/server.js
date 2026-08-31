@@ -11,6 +11,8 @@ import { logger } from './utils/logger.js';
 import fs from 'node:fs';
 
 const app = express();
+// Traefik/Dokploy передаёт X-Forwarded-For — без этого rate-limit падает и чат не доходит до модели
+app.set('trust proxy', 1);
 
 // Определяем путь к папке public
 const __filename = fileURLToPath(import.meta.url);
