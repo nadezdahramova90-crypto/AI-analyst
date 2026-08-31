@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { logger } from '../utils/logger.js';
 
 const UPLOAD_DIR = 'uploads';
 const TMP_DIR = path.join(UPLOAD_DIR, 'tmp');
-const FINAL_DIR = path.join(UPLOAD_DIR, 'final');
+export const FINAL_DIR = path.join(UPLOAD_DIR, 'final');
 
 // Создаём папки при старте
 for (const dir of [UPLOAD_DIR, TMP_DIR, FINAL_DIR]) {
@@ -48,9 +49,10 @@ export async function saveUploadedFiles(files) {
         });
       }
 
-      // Перемещаем файл из tmp в final
-      const timestamp = Date.now();
-      const savedName = `${timestamp}-${originalName}`;  // ⭐ Имя файла на диске
+      // ASCII-имя на диске: пробелы и кириллица ломают BBCode-ссылки в Битрикс24
+      const ext = path.extname(originalName).toLowerCase();
+      const safeExt = /^\.[a-z0-9]{1,8}$/.test(ext) ? ext : '';
+      const savedName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${safeExt}`;
       const finalPath = path.join(FINAL_DIR, savedName);
       
       fs.copyFileSync(f.path, finalPath);
@@ -98,4 +100,20 @@ export async function deleteFiles(files) {
       });
     }
   }
+}
+
+/** Находит файл по точному имени или по префиксу timestamp- (для старых ссылок из Битрикс). */
+export function resolveFinalFile(requestedName) {
+  if (!requestedName) return null;
+  const finalDir = path.resolve(FINAL_DIR);
+  const base = path.basename(requestedName);
+  const exact = path.resolve(finalDir, base);
+  if (exact.startsWith(finalDir + path.sep) && fs.existsSync(exact) && fs.statSync(exact).isFile()) {
+    return exact;
+  }
+  const ts = base.match(/^(\d{13}-)/);
+  if (!ts || !fs.existsSync(finalDir)) return null;
+  const matches = fs.readdirSync(finalDir).filter((f) => f.startsWith(ts[1]));
+  if (matches.length !== 1) return null;
+  return path.join(finalDir, matches[0]);
 }

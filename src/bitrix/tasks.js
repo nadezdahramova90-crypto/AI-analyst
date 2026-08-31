@@ -33,8 +33,7 @@ function formatDescription(summary, files) {
     const displayName = fixFileNameEncoding(f.originalName);
     const savedName = f.savedName || path.basename(f.path || '');
     
-    // ⭐ Формируем URL файла
-    const fileUrl = `${serverUrl}/uploads/final/${savedName}`;
+    const fileUrl = `${serverUrl}/uploads/final/${encodeURIComponent(savedName)}`;
     
     logger.info('📎 File link generated', { 
       displayName, 

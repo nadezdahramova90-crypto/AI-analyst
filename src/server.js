@@ -8,6 +8,7 @@ import { chatRouter } from './routes/chat.js';
 import { submitRouter } from './routes/submit.js';
 import { errorHandler } from './utils/errors.js';
 import { logger } from './utils/logger.js';
+import { resolveFinalFile } from './services/fileService.js';
 import fs from 'node:fs';
 
 const app = express();
@@ -41,6 +42,21 @@ app.get('/health', (req, res) => res.json({ ok: true, uptime: process.uptime() }
 // API-роуты
 app.use('/api/chat', chatRouter);
 app.use('/api/submit', submitRouter);
+
+app.get(/^\/uploads\/final\/(.+)$/, (req, res, next) => {
+  let requested = req.params[0] || '';
+  try {
+    requested = decodeURIComponent(requested);
+  } catch {
+    // оставляем как есть, если уже декодировано
+  }
+  const filePath = resolveFinalFile(requested);
+  if (!filePath) return next();
+  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(filePath))}`);
+  res.sendFile(path.resolve(filePath), (err) => {
+    if (err) next(err);
+  });
+});
 app.use('/uploads', express.static('uploads'));
 
 // ⭐ Главная страница — отдаём index.html
